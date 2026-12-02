@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>業務訓練學院</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 清楚、可信的企業內訓工具，像一張認證進度表
+   IDEA: 一條「關卡路線圖」，從第一關走到證書
+   PICTURE: 首頁的關卡地圖本身；關卡頁的教材播放器
+   COLOUR and TYPE: 淡粉底、墨色字、藍綠主色、酒紅強調；Libre Franklin 數字 + Noto Sans TC
+   LAYOUT: 頂部窄列、地圖置頂、下一步提示、規則；手機改直式路線 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8f5,#1c1512);--band:light-dark(#ffe3dc,#2a1f1a);--ink:light-dark(#1a1817,#f3ebe7);
+--mute:light-dark(#6b625e,#b5aaa4);--line:light-dark(#ead7d0,#3d2f29);--card:light-dark(#ffffff,#251c18);
+--teal:light-dark(#0d7680,#4fb3bc);--tealbg:light-dark(#e3f2f3,#16302f);--claret:light-dark(#990f3d,#ec6d93);
+--clbg:light-dark(#fbe6ec,#3a1b25);--warn:light-dark(#8a4b00,#f0a64a);--warnbg:light-dark(#fff1dc,#36260f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(28px,4vw,40px);font-weight:900}h2{font-size:24px;font-weight:700}h3{font-size:18px}
+.num{font-family:"Libre Franklin",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{background:var(--band);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:60px}
+.brand{font-weight:900;font-size:18px;margin-right:auto;display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:13px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.pill{padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap}
+.p-學習中{background:var(--line)}.p-可考模擬考,.p-可考期末考{background:var(--warnbg);color:var(--warn)}
+.p-合格{background:var(--tealbg);color:var(--teal)}.p-不合格{background:var(--clbg);color:var(--claret)}
+.demo{background:var(--warnbg);color:var(--warn);border-color:transparent}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:700}
+.danger{color:var(--claret)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--teal);padding:8px 0;min-height:44px}
+main{padding:28px 0 64px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px)}
+.muted{color:var(--mute)}.small{font-size:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+/* 關卡地圖 */
+.mapcard{padding:22px 18px 18px}
+.track{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.track::before{content:"";position:absolute;left:7%;right:7%;top:28px;height:4px;background:var(--line);border-radius:4px}
+.track .fill{position:absolute;left:7%;top:28px;height:4px;background:var(--teal);border-radius:4px;transition:width .6s}
+.st{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:0 4px}
+.st button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;border-radius:12px;padding:0 0 8px}
+.st button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.dot{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:3px solid var(--line);font-family:"Libre Franklin";font-weight:800;font-size:20px;position:relative;z-index:1}
+.st.done .dot{background:var(--teal);border-color:var(--teal);color:#fff}
+.st.open .dot{border-color:var(--teal);color:var(--teal);box-shadow:0 0 0 6px var(--tealbg)}
+.st.locked .dot{color:var(--mute);background:var(--bg)}
+.st.fail .dot{border-color:var(--claret);color:var(--claret)}
+.st .nm{font-weight:700;font-size:15px;line-height:1.3}
+.st .meta{font-size:13px;color:var(--mute)}
+.st.locked button{cursor:default}
+@media(prefers-reduced-motion:no-preference){.st.open .dot{animation:pulse 2s infinite}}
+@keyframes pulse{50%{box-shadow:0 0 0 11px var(--tealbg)}}
+@media(max-width:760px){.track{grid-template-columns:minmax(0,1fr);gap:4px}
+.track::before{left:29px;right:auto;top:20px;bottom:20px;width:4px;height:auto}.track .fill{display:none}
+.st{flex-direction:row;text-align:left}.st button{flex-direction:row;gap:14px;padding:4px}.dot{width:52px;height:52px;flex:none}}
+.next{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:18px;border-left:5px solid var(--teal)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.stats .card{padding:14px 16px}.stats .num{font-size:30px;line-height:1.1}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rules{margin-top:18px}.rules ul{margin:.3em 0 0;padding-left:1.2em}
+/* 教材 */
+.player{position:relative;aspect-ratio:16/9;background:#111;border-radius:12px;overflow:hidden;color:#fff}
+.player iframe,.player>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.sim{display:grid;place-items:center;text-align:center;padding:20px;background:radial-gradient(circle at 30% 20%,#18484c,#0b1f22 70%)}
+.sim .big{width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:30px}
+.bar{height:10px;background:var(--line);border-radius:10px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--teal);width:0;transition:width .4s}
+.article{max-height:520px;overflow:auto;padding:4px 22px 22px}
+.article h3{margin-top:1.2em}
+.kp{margin:0;padding-left:1.2em}.kp li{margin:.35em 0}
+.notice{padding:10px 14px;border-radius:10px;background:var(--warnbg);color:var(--warn);font-size:14px}
+/* 測驗 */
+.qhead{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.timer{font-size:22px;padding:4px 12px;border-radius:10px;background:var(--tealbg);color:var(--teal)}.timer.low{background:var(--clbg);color:var(--claret)}
+.q{margin-top:16px}.q .qt{font-weight:700;font-size:17px;margin-bottom:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;min-height:44px}
+.opt input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--teal)}
+.opt:has(input:checked){border-color:var(--teal);background:var(--tealbg)}
+.opt.right{border-color:var(--teal);background:var(--tealbg)}.opt.wrong{border-color:var(--claret);background:var(--clbg)}
+.noselect{user-select:none;-webkit-user-select:none}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}.t-ok{background:var(--tealbg);color:var(--teal)}.t-no{background:var(--clbg);color:var(--claret)}
+/* 結果 */
+.score{font-size:clamp(64px,12vw,120px);line-height:1}
+.ok{color:var(--teal)}.no{color:var(--claret)}
+.cert{text-align:center;border:6px double var(--teal);padding:clamp(24px,5vw,56px);background:var(--card);border-radius:6px}
+.cert .num{font-size:48px}
+/* 表單、對話框、通知 */
+label.f{display:block;font-weight:700;margin:14px 0 6px}
+input[type=text],input[type=email],select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg .card{max-width:520px;width:100%}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;z-index:60;max-width:90vw}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td.n{text-align:right;font-variant-numeric:tabular-nums}
+pre{overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;max-height:360px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap" id="topbar"><div class="brand">業務訓練學院</div></div></header>
+<main><div class="wrap" id="app"><p class="muted">載入中…</p></div></main>
+<div id="layer"></div>
+<script>
+/*__LOGIC__*/
+</script>
+<script>
+/*__BOOT__*/
+</script>
+<script>
+{
+const MODE = window.__MODE__ || 'demo';
+const $ = s => document.querySelector(s);
+const app = $('#app'), layer = $('#layer');
+const S = { boot: null, view: 'home', levelId: null, quiz: null, result: null, fast: 1, cleanup: [] };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let mem = {};
+function clientId() {
+  let id = store.get('tp_cid', null);
+  if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); store.set('tp_cid', id); }
+  return id;
+}
+
+/* ---------- 後端：正式模式走 Apps Script，示範模式在瀏覽器內模擬 ---------- */
+const GasApi = {
+  call(fn, p) {
+    return new Promise((res, rej) => google.script.run.withSuccessHandler(res)
+      .withFailureHandler(e => rej(new Error((e && e.message) || String(e))))[fn](Object.assign({ clientId: clientId() }, p || {})));
+  }
+};
+const LocalApi = (() => {
+  const C = window.__COURSE__;
+  const load = () => store.get('tp_demo', null) || mem.demo || { profile: null, media: {}, attempts: [], sessions: {}, notionLog: [] };
+  const save = d => { mem.demo = d; store.set('tp_demo', d); };
+  const state = d => ({ media: d.media, attempts: d.attempts });
+  const boot = d => ({ user: d.profile, identity: { email: '', verified: false }, course: TP.stripCourse(C), media: d.media, status: TP.computeStatus(C, state(d)), notion: 'demo' });
+  const api = {
+    apiBoot() { return boot(load()); },
+    apiSaveProfile(p) {
+      const d = load(); const name = String(p.name || '').trim().slice(0, 40);
+      if (!name) throw new Error('請填寫姓名');
+      d.profile = { name, email: String(p.email || '').trim().slice(0, 120), region: p.region || '其他', verified: false }; save(d); return boot(d);
+    },
+    apiMediaDone(p) { const d = load(); d.media[p.levelId] = true; save(d); return { media: d.media, status: TP.computeStatus(C, state(d)) }; },
+    apiStartQuiz(p) {
+      const d = load(), st = TP.computeStatus(C, state(d)), chk = TP.canStart(C, st, p.kind, p.levelId);
+      if (!chk.ok) throw new Error(chk.reason);
+      const limit = p.kind === 'final' ? C.settings.final.timeLimitMin * 60 : 0;
+      const open = Object.values(d.sessions).find(s => s.kind === 'final' && !s.done);
+      const view = s => ({ attemptId: s.id, kind: s.kind, levelId: s.levelId, questions: TP.publicQuestions(C, s.items), timeLimitSec: limit, startedAt: s.startedAt, serverNow: new Date().toISOString() });
+      if (p.kind === 'final' && open) return view(open);
+      const s = { id: 'a' + Date.now().toString(36), kind: p.kind, levelId: p.kind === 'level' ? p.levelId : '', items: TP.pickQuestions(C, p.kind, p.levelId, TP.makeRng(Math.floor(Math.random() * 4294967295))), startedAt: new Date().toISOString(), done: false };
+      d.sessions[s.id] = s; save(d); return view(s);
+    },
+    apiSubmitQuiz(p) {
+      const d = load(), s = d.sessions[p.attemptId];
+      if (!s) throw new Error('找不到這份考卷'); if (s.done) throw new Error('這份考卷已經交過了');
+      const g = TP.grade(C, s.items, p.answers), now = new Date(), seconds = Math.round((now - new Date(s.startedAt)) / 1000);
+      const limit = s.kind === 'final' ? C.settings.final.timeLimitMin * 60 : 0;
+      const prev = d.attempts.filter(a => a.kind === s.kind && (s.kind !== 'level' || a.levelId === s.levelId)).length;
+      const rec = { name: d.profile.name, email: d.profile.email, region: d.profile.region, verified: false, kind: s.kind, levelId: s.levelId, score: g.score,
+        passed: g.score >= TP.passMark(C, s.kind), attemptNo: prev + 1, seconds, tabSwitches: p.tabSwitches || 0, overtime: limit > 0 && seconds > limit + 60, wrongIds: g.wrongIds, submittedAt: now.toISOString() };
+      s.done = true; d.attempts.push(rec);
+      const status = TP.computeStatus(C, state(d));
+      d.notionLog.unshift({ at: rec.submittedAt, attempt: TP.notionAttemptPage(C, 'NOTION_ATTEMPTS_DB', rec), learner: { properties: TP.notionLearnerProps(d.profile, status, rec.submittedAt) } });
+      d.notionLog = d.notionLog.slice(0, 20); save(d);
+      return { result: { score: g.score, total: g.total, correctCount: g.correctCount, passed: rec.passed, passMark: TP.passMark(C, s.kind), review: TP.reviewFor(s.kind, g.review), overtime: rec.overtime }, status, notion: 'demo' };
+    },
+    _data: load, _reset() { mem = {}; try { localStorage.removeItem('tp_demo'); } catch (e) {} }
+  };
+  return { call(fn, p) { return new Promise((res, rej) => setTimeout(() => { try { res(api[fn](p || {})); } catch (e) { rej(e); } }, 120)); }, api };
+})();
+const Api = MODE === 'gas' ? GasApi : LocalApi;
+
+/* ---------- 共用 UI ---------- */
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2800);
+}
+function dialog(title, bodyHtml, okText, cancelText) {
+  return new Promise(res => {
+    layer.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><div class="card"><h2>${esc(title)}</h2><div>${bodyHtml}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:18px">${cancelText ? `<button id="dCancel">${esc(cancelText)}</button>` : ''}<button class="primary" id="dOk">${esc(okText || '確定')}</button></div></div></div>`;
+    const done = v => { layer.innerHTML = ''; res(v); };
+    $('#dOk').onclick = () => done(true); if (cancelText) $('#dCancel').onclick = () => done(false);
+    $('#dOk').focus();
+  });
+}
+function cleanup() { S.cleanup.forEach(f => { try { f(); } catch (e) {} }); S.cleanup = []; }
+function go(view, extra) { cleanup(); Object.assign(S, extra || {}, { view }); render(); window.scrollTo(0, 0); }
+async function run(fn, p) {
+  try { return await Api.call(fn, p); }
+  catch (e) { await dialog('發生問題', `<p>${esc(e.message)}</p>`, '知道了'); throw e; }
+}
+const C = () => S.boot.course, ST = () => S.boot.status;
+const lvIdx = id => C().levels.findIndex(l => l.id === id);
+
+function topbar() {
+  const u = S.boot && S.boot.user, st = S.boot && S.boot.status;
+  $('#topbar').innerHTML = `<div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="var(--teal)"/><path d="M7 17l5 4 9-12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>${esc((S.boot && C().title) || '業務訓練學院')}</div>
+    ${MODE === 'demo' ? '<span class="chip demo">示範模式</span>' : ''}
+    ${st && u ? `<span class="pill p-${esc(st.overall)}">${esc(st.overall)}</span>` : ''}
+    ${u ? `<span class="chip">${esc(u.name)}${u.verified ? ' ✓' : ''}</span>` : ''}
+    ${MODE === 'demo' && u ? '<button class="link" id="toAdmin">管理者檢視</button>' : ''}`;
+  const a = $('#toAdmin'); if (a) a.onclick = () => go('admin');
+}
+
+/* ---------- 首頁：關卡地圖 ---------- */
+function stations() {
+  const st = ST(), list = st.levels.map((l, i) => {
+    const cls = l.passed ? 'done' : (l.unlocked ? 'open' : 'locked');
+    const meta = l.passed ? `已過關 · 最高 ${l.best} 分` : !l.unlocked ? '未解鎖' : l.mediaDone ? `可測驗${l.attempts ? ` · 已考 ${l.attempts} 次` : ''}` : '看教材';
+    return { key: l.id, label: i + 1, name: l.title, meta, cls, act: () => go('level', { levelId: l.id }) };
+  });
+  const s = C().settings;
+  list.push({ key: 'mock', label: '模', name: '模擬考', cls: st.mockBest >= s.mock.unlockFinalScore ? 'done' : st.mockUnlocked ? 'open' : 'locked',
+    meta: st.mockUnlocked ? (st.mockBest != null ? `最高 ${st.mockBest} 分` : '可以開始') : '關卡全過後開放', act: () => startQuiz('mock') });
+  list.push({ key: 'final', label: '期', name: '期末考', cls: st.finalPassed ? 'done' : st.overall === '不合格' ? 'fail' : st.finalUnlocked ? 'open' : 'locked',
+    meta: st.finalAttempts ? `${st.finalScore} 分${st.finalPassed ? '' : st.finalRemaining ? ` · 剩 ${st.finalRemaining} 次` : ' · 次數已用完'}` : st.finalUnlocked ? `${s.final.timeLimitMin} 分鐘 · ${s.final.size} 題` : `模擬考 ${s.mock.unlockFinalScore} 分開放`, act: () => startQuiz('final') });
+  list.push({ key: 'cert', label: '★', name: '合格證書', cls: st.finalPassed ? 'done' : 'locked', meta: st.finalPassed ? '查看證書' : '期末考及格取得', act: () => go('cert') });
+  return list;
+}
+function nextStep() {
+  const st = ST(), s = C().settings;
+  const l = st.levels.find(x => !x.passed);
+  if (l) { const i = lvIdx(l.id) + 1; return l.mediaDone ? [`第 ${i} 關「${l.title}」：教材已完成，參加本關測驗`, '前往測驗', () => go('level', { levelId: l.id })] : [`第 ${i} 關「${l.title}」：先看完教材`, '開始學習', () => go('level', { levelId: l.id })]; }
+  if (st.finalPassed) return ['恭喜通過認證', '查看證書', () => go('cert')];
+  if (st.overall === '不合格') return ['期末考未通過，次數已用完。請聯絡主管安排加考。', null, null];
+  if (!st.finalUnlocked) return [`所有關卡已通過。模擬考達 ${s.mock.unlockFinalScore} 分即可考期末考`, '開始模擬考', () => startQuiz('mock')];
+  return [`可以參加期末考：${s.final.size} 題、${s.final.timeLimitMin} 分鐘、限考 ${st.finalRemaining} 次`, '開始期末考', () => startQuiz('final')];
+}
+function viewHome() {
+  const st = ST(), s = C().settings, list = stations(), done = list.filter(x => x.cls === 'done').length;
+  const [txt, btn, act] = nextStep();
+  app.innerHTML = `<h1>${esc(C().subtitle)}</h1>
+  <section class="card mapcard" aria-label="關卡地圖"><ol class="track"><span class="fill" style="width:${Math.min(86, done / (list.length - 1) * 86)}%"></span>
+  ${list.map((x, i) => `<li class="st ${x.cls}"><button data-i="${i}" ${x.cls === 'locked' ? 'aria-disabled="true"' : ''}><span class="dot">${x.cls === 'done' ? '✓' : esc(x.label)}</span><span><span class="nm">${esc(x.name)}</span><br><span class="meta">${esc(x.meta)}</span></span></button></li>`).join('')}
+  </ol></section>
+  <div class="card next"><div><div class="muted small">下一步</div><strong>${esc(txt)}</strong></div>${btn ? `<button class="primary" id="nextBtn">${esc(btn)}</button>` : ''}</div>
+  <div class="stats">
+    <div class="card"><div class="muted small">關卡進度</div><div class="num">${st.passedLevels}<span class="muted" style="font-size:18px"> / ${st.totalLevels}</span></div></div>
+    <div class="card"><div class="muted small">關卡測驗次數</div><div class="num">${st.levelAttempts}</div></div>
+    <div class="card"><div class="muted small">模擬考最高分</div><div class="num">${st.mockBest == null ? '—' : st.mockBest}</div></div>
+    <div class="card"><div class="muted small">期末考</div><div class="num ${st.finalPassed ? 'ok' : st.finalAttempts ? 'no' : ''}">${st.finalScore == null ? '—' : st.finalScore}</div></div>
+  </div>
+  <div class="card rules"><h3>過關規則</h3><ul class="small">
+    <li>每關先看完教材（影片需看完 ${Math.round(s.videoWatchRequired * 100)}%，第一次觀看不能快轉），才能參加測驗。</li>
+    <li>關卡測驗每次抽 ${s.levelQuizSize} 題，${s.levelPass} 分及格才解鎖下一關，可重考。</li>
+    <li>模擬考 ${s.mock.size} 題、可重複練習，交卷後看詳解；達 ${s.mock.unlockFinalScore} 分開放期末考。</li>
+    <li>期末考 ${s.final.size} 題、限時 ${s.final.timeLimitMin} 分鐘、限考 ${s.final.maxAttempts} 次，${s.final.pass} 分合格；只顯示分數。離開考試頁面的次數會被記錄。</li>
+    <li>所有成績會送到主管的 Notion 成績中心。</li></ul></div>`;
+  app.querySelectorAll('.st button').forEach(b => b.onclick = () => { const x = list[+b.dataset.i]; if (x.cls === 'locked') toast(x.meta); else x.act(); });
+  if (btn) $('#nextBtn').onclick = act;
+}
+
+/* ---------- 個人資料 ---------- */
+function viewProfile() {
+  const id = S.boot.identity, u = S.boot.user || {}, regions = C().settings.regions;
+  app.innerHTML = `<div class="card" style="max-width:560px;margin:0 auto"><h1>開始之前</h1><p class="muted">請填寫基本資料，成績會以這個名字送到主管的 Notion。</p>
+  <form id="pf"><label class="f" for="nm">姓名</label><input type="text" id="nm" required maxlength="40" value="${esc(u.name || '')}" autocomplete="name">
+  ${id.verified ? `<label class="f">公司帳號</label><div>${esc(id.email)} ✓</div>` : `<label class="f" for="em">Email</label><input type="email" id="em" maxlength="120" value="${esc(u.email || '')}" placeholder="name@company.com">`}
+  <label class="f" for="rg">區域</label><select id="rg">${regions.map(r => `<option ${r === u.region ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+  <div style="margin-top:20px"><button class="primary" type="submit">儲存並開始</button></div></form></div>`;
+  $('#pf').onsubmit = async e => {
+    e.preventDefault();
+    const em = $('#em');
+    S.boot = await run('apiSaveProfile', { name: $('#nm').value, email: em ? em.value : '', region: $('#rg').value });
+    topbar(); go('home');
+  };
+}
+
+/* ---------- 關卡頁：教材 ---------- */
+function viewLevel() {
+  const lv = C().levels.find(l => l.id === S.levelId), row = ST().levels.find(l => l.id === S.levelId), i = lvIdx(lv.id) + 1;
+  if (!row.unlocked) { go('home'); return; }
+  const m = lv.media;
+  app.innerHTML = `<button class="link" id="back">← 回關卡地圖</button>
+  <h1>第 ${i} 關｜${esc(lv.title)}</h1><p class="muted">${esc(lv.summary || '')}</p>
+  <div class="grid2"><section><div id="media"></div>
+    <div style="margin-top:12px"><div class="row" style="justify-content:space-between"><span class="small" id="mstat">教材進度</span><span class="small num" id="mpct"></span></div><div class="bar" style="margin-top:6px"><i id="mbar"></i></div></div></section>
+  <aside class="card"><h3>本關重點</h3><ul class="kp">${(lv.keyPoints || []).map(k => `<li>${esc(k)}</li>`).join('')}</ul>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <div class="small muted">本關測驗：抽 ${C().settings.levelQuizSize} 題（題庫 ${lv.questionCount} 題），${C().settings.levelPass} 分及格</div>
+    ${row.passed ? `<div class="small" style="margin-top:6px"><span class="tag t-ok">已過關</span> 最高 ${row.best} 分</div>` : row.attempts ? `<div class="small" style="margin-top:6px">已考 ${row.attempts} 次，最高 ${row.best} 分</div>` : ''}
+    <button class="primary" id="quizBtn" style="width:100%;margin-top:14px" ${row.mediaDone ? '' : 'disabled'}>${row.passed ? '再考一次（練習）' : '開始本關測驗'}</button>
+    <div class="small muted" id="quizHint" style="margin-top:8px">${row.mediaDone ? '' : '看完教材後解鎖測驗'}</div></aside></div>`;
+  $('#back').onclick = () => go('home');
+  $('#quizBtn').onclick = () => startQuiz('level', lv.id);
+  const progress = (p, label) => { $('#mbar').style.width = Math.round(p * 100) + '%'; $('#mpct').textContent = Math.round(p * 100) + '%'; if (label) $('#mstat').textContent = label; };
+  const complete = async pct => {
+    if (ST().levels.find(l => l.id === lv.id).mediaDone) return;
+    const r = await run('apiMediaDone', { levelId: lv.id, pct });
+    S.boot.media = r.media; S.boot.status = r.status; topbar();
+    const b = $('#quizBtn'); if (b) { b.disabled = false; $('#quizHint').textContent = ''; }
+    toast('教材完成，已解鎖本關測驗');
+  };
+  mountMedia($('#media'), m, row.mediaDone, progress, complete);
+}
+
+function mountMedia(el, m, already, progress, complete) {
+  const req = C().settings.videoWatchRequired;
+  if (already) progress(1, '教材已完成，可以重複觀看');
+  const simulate = MODE === 'demo';
+  if (m.type === 'article') return mountArticle(el, m, already, progress, complete);
+  if (simulate) return mountSim(el, m, already, progress, complete, m.type === 'drive' ? '示範播放器：正式版會嵌入 Google 雲端硬碟影片' : '示範播放器：正式版會嵌入 YouTube（此預覽環境無法嵌入外部影片）');
+  if (m.type === 'youtube') return mountYouTube(el, m, already, progress, complete, req);
+  if (m.type === 'drive') return mountTimed(el, `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(m.fileId)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`, m.minSeconds || 60, already, progress, complete, '雲端硬碟影片無法偵測播放進度，以停留時間計算');
+}
+
+function visibleTicker(fn) {
+  const t = setInterval(() => { if (document.visibilityState === 'visible') fn(); }, 1000 / S.fast);
+  S.cleanup.push(() => clearInterval(t));
+}
+
+function mountTimed(el, innerHtml, need, already, progress, complete, note) {
+  el.innerHTML = `<div class="player">${innerHtml}</div><p class="notice" style="margin-top:10px">${esc(note)}，滿 ${need} 秒後可按「我已看完」。</p><button id="doneBtn" disabled style="margin-top:6px">我已看完</button>`;
+  let sec = 0; const btn = $('#doneBtn');
+  if (already) { btn.remove(); return; }
+  visibleTicker(() => { sec++; progress(Math.min(1, sec / need), `已停留 ${fmt(sec)}／需 ${fmt(need)}`); if (sec >= need) btn.disabled = false; });
+  btn.onclick = () => { btn.disabled = true; complete(1); };
+}
+
+function mountArticle(el, m, already, progress, complete) {
+  const need = MODE === 'demo' ? (m.demoSeconds || 8) : (m.minReadSeconds || 45);
+  el.innerHTML = `<div class="card article" id="art">${m.html}<div id="endMark" class="small muted" style="margin-top:20px">— 本篇結束 —</div></div>
+    ${already ? '' : `<div class="row" style="margin-top:10px"><button id="doneBtn" disabled>我已讀完</button><span class="small muted" id="artHint">請讀到最後，並至少閱讀 ${need} 秒</span></div>`}`;
+  if (already) return;
+  let sec = 0, bottom = false; const btn = $('#doneBtn');
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { bottom = true; upd(); } }, { root: $('#art') });
+  io.observe($('#endMark')); S.cleanup.push(() => io.disconnect());
+  function upd() { progress(Math.min(1, sec / need) * (bottom ? 1 : .9), `閱讀 ${fmt(sec)}／需 ${fmt(need)}${bottom ? '' : '（尚未讀到最後）'}`); btn.disabled = !(bottom && sec >= need); }
+  visibleTicker(() => { sec++; upd(); });
+  btn.onclick = () => { btn.disabled = true; complete(1); };
+}
+
+function askCheckpoint(cp) {
+  return new Promise(res => {
+    const draw = msg => {
+      layer.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><div class="card"><div class="muted small">影片小測驗（不計分）</div><h2>${esc(cp.q)}</h2>
+      ${cp.options.map((o, i) => `<button class="opt" style="width:100%;text-align:left" data-i="${i}">${esc(o)}</button>`).join('')}
+      ${msg ? `<p class="notice" style="margin-top:12px">${esc(msg)}</p>` : ''}</div></div>`;
+      layer.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+        if (+b.dataset.i === cp.answer) { layer.innerHTML = ''; toast('答對了，繼續觀看'); res(); }
+        else draw('再想想：' + (cp.explain || ''));
+      });
+    };
+    draw('');
+  });
+}
+
+function mountSim(el, m, already, progress, complete, note) {
+  const dur = m.demoSeconds || 12, cps = (m.checkpoints || []).map(c => Object.assign({}, c, { at: c.demoT || Math.min(dur - 1, c.t) }));
+  el.innerHTML = `<div class="player"><div class="sim"><div><button class="big" id="simPlay" aria-label="播放">▶</button><div style="margin-top:14px;font-size:14px;opacity:.85">${esc(note)}</div><div class="num" id="simT" style="margin-top:6px">0:00 / ${fmt(dur)}</div></div></div></div>`;
+  let t = 0, timer = null, busy = false;
+  const tick = async () => {
+    if (busy) return;
+    const cp = cps.find(c => !c.done && t >= c.at);
+    if (cp) { busy = true; stop(); await askCheckpoint(cp); cp.done = true; busy = false; play(); return; }
+    t++; $('#simT').textContent = `${fmt(t)} / ${fmt(dur)}`;
+    if (!already) progress(Math.min(1, t / dur), `已觀看 ${fmt(t)}／${fmt(dur)}`);
+    if (t >= dur) { stop(); $('#simPlay').textContent = '↺'; if (!already) complete(1); t = 0; }
+  };
+  const play = () => { if (timer) return; $('#simPlay').textContent = '❚❚'; timer = setInterval(tick, 1000 / S.fast); };
+  const stop = () => { clearInterval(timer); timer = null; const b = $('#simPlay'); if (b) b.textContent = '▶'; };
+  $('#simPlay').onclick = () => timer ? stop() : play();
+  S.cleanup.push(stop);
+}
+
+function loadYT() {
+  return new Promise((res, rej) => {
+    if (window.YT && YT.Player) return res();
+    const to = setTimeout(() => rej(new Error('timeout')), 10000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(to); res(); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { clearTimeout(to); rej(new Error('load')); };
+    document.head.appendChild(s);
+  });
+}
+function mountYouTube(el, m, already, progress, complete, req) {
+  el.innerHTML = `<div class="player"><div id="yt"></div></div><p class="small muted" style="margin-top:8px">${already ? '' : `需看完 ${Math.round(req * 100)}%，第一次觀看不能快轉。`}</p>`;
+  const fallback = () => mountTimed(el, `<div class="sim"><div><p>這台電腦無法嵌入影片</p><a class="btn primary" href="https://www.youtube.com/watch?v=${encodeURIComponent(m.videoId)}" target="_blank" rel="noopener">在 YouTube 開啟</a></div></div>`, m.minSeconds || 120, already, progress, complete, '請在新分頁看完影片');
+  loadYT().then(() => {
+    let p, dur = 0, seen = null, maxW = 0, done = already, poll;
+    const cps = (m.checkpoints || []).map(c => Object.assign({}, c));
+    p = new YT.Player('yt', { videoId: m.videoId, playerVars: { rel: 0, playsinline: 1, modestbranding: 1 }, events: {
+      onReady: () => { dur = Math.max(1, Math.floor(p.getDuration())); seen = new Uint8Array(dur + 1); },
+      onError: () => { clearInterval(poll); fallback(); },
+      onStateChange: () => {}
+    } });
+    poll = setInterval(async () => {
+      if (!p || !p.getPlayerState || p.getPlayerState() !== 1 || !seen) return;
+      const t = p.getCurrentTime();
+      if (!done && t > maxW + 3) { p.seekTo(maxW, true); toast('第一次觀看不能快轉'); return; }
+      maxW = Math.max(maxW, t); seen[Math.min(dur, Math.floor(t))] = 1;
+      const cp = cps.find(c => !c.done && t >= c.t);
+      if (cp) { cp.done = true; p.pauseVideo(); await askCheckpoint(cp); p.playVideo(); }
+      if (done) return;
+      const pct = seen.reduce((a, b) => a + b, 0) / (dur + 1);
+      progress(Math.min(1, pct / req), `已觀看 ${Math.round(pct * 100)}%（需 ${Math.round(req * 100)}%）`);
+      if (pct >= req) { done = true; complete(pct); }
+    }, 500);
+    S.cleanup.push(() => { clearInterval(poll); try { p.destroy(); } catch (e) {} });
+  }).catch(fallback);
+}
+
+/* ---------- 測驗 ---------- */
+async function startQuiz(kind, levelId) {
+  const s = C().settings, st = ST();
+  const chk = TP.canStart(C(), st, kind, levelId);
+  if (!chk.ok) { toast(chk.reason); return; }
+  if (kind === 'final') {
+    const ok = await dialog('準備開始期末考', `<ul><li>${s.final.size} 題，限時 <b>${s.final.timeLimitMin} 分鐘</b>，時間到自動交卷</li><li>限考 <b>${st.finalRemaining} 次</b>，${s.final.pass} 分合格</li><li>開始後計時不會暫停，重新整理會接續同一份考卷</li><li>離開考試頁面的次數會被記錄並送給主管</li><li>交卷後只顯示分數</li></ul>`, '開始作答', '再準備一下');
+    if (!ok) return;
+  }
+  const sess = await run('apiStartQuiz', { kind, levelId });
+  const offset = Date.now() - new Date(sess.serverNow).getTime();
+  go('quiz', { quiz: { sess, answers: {}, tab: 0, offset } });
+}
+
+function viewQuiz() {
+  const q = S.quiz, sess = q.sess, kind = sess.kind;
+  const title = kind === 'level' ? `第 ${lvIdx(sess.levelId) + 1} 關測驗` : TP.KIND_LABEL[kind];
+  app.innerHTML = `<div class="qhead"><strong style="font-size:18px">${esc(title)}</strong><span class="muted small" id="cnt"></span><span style="flex:1"></span>
+    ${sess.timeLimitSec ? '<span class="timer num" id="timer">--:--</span>' : ''}<button class="primary" id="submit">交卷</button></div>
+  ${kind === 'final' ? '<p class="notice" style="margin-top:12px">考試進行中：離開此頁面會被記錄。</p>' : ''}
+  <form id="qf" class="${kind === 'final' ? 'noselect' : ''}">${sess.questions.map((x, i) => `<fieldset class="card q" style="border:1px solid var(--line)"><legend class="qt">${i + 1}. ${esc(x.q)}${x.multi && !x.q.includes('複選') ? ' <span class="tag t-ok">複選</span>' : ''}</legend>
+    ${x.options.map((o, j) => `<label class="opt"><input type="${x.multi ? 'checkbox' : 'radio'}" name="${esc(x.id)}" value="${j}"><span>${esc(o)}</span></label>`).join('')}</fieldset>`).join('')}
+  <div style="margin-top:20px"><button class="primary" type="submit">交卷</button></div></form>`;
+  const count = () => { const n = sess.questions.filter(x => (q.answers[x.id] || []).length).length; $('#cnt').textContent = `已作答 ${n} / ${sess.questions.length}`; return n; };
+  count();
+  $('#qf').onchange = e => { const name = e.target.name; q.answers[name] = [...app.querySelectorAll(`input[name="${CSS.escape(name)}"]:checked`)].map(i => +i.value); count(); };
+  const submit = async force => {
+    const n = count();
+    if (!force) {
+      const left = sess.questions.length - n;
+      const ok = await dialog('確定交卷？', left ? `<p>還有 <b>${left}</b> 題沒作答，未作答以答錯計算。</p>` : '<p>交卷後就不能修改答案。</p>', '交卷', '繼續作答');
+      if (!ok) return;
+    }
+    cleanup();
+    const r = await run('apiSubmitQuiz', { attemptId: sess.attemptId, answers: q.answers, tabSwitches: q.tab }).catch(() => null);
+    if (!r) return;
+    S.boot.status = r.status; topbar();
+    go('result', { result: Object.assign({ kind, levelId: sess.levelId, notion: r.notion, questions: sess.questions, answers: q.answers }, r.result) });
+  };
+  $('#submit').onclick = () => submit(false);
+  $('#qf').onsubmit = e => { e.preventDefault(); submit(false); };
+  const vis = () => { if (document.visibilityState === 'hidden') { q.tab++; if (kind === 'final') toast('已記錄離開考試頁面'); } };
+  document.addEventListener('visibilitychange', vis); S.cleanup.push(() => document.removeEventListener('visibilitychange', vis));
+  const leave = e => { e.preventDefault(); e.returnValue = ''; };
+  window.addEventListener('beforeunload', leave); S.cleanup.push(() => window.removeEventListener('beforeunload', leave));
+  if (sess.timeLimitSec) {
+    const end = new Date(sess.startedAt).getTime() + q.offset + sess.timeLimitSec * 1000;
+    let fired = false;
+    const tick = () => {
+      const left = (end - Date.now()) / 1000, el = $('#timer'); if (!el) return;
+      el.textContent = fmt(left); el.classList.toggle('low', left < 60);
+      if (left <= 0 && !fired) { fired = true; clearInterval(t); toast('時間到，自動交卷'); submit(true); }
+    };
+    const t = setInterval(tick, 500); tick();
+    S.cleanup.push(() => clearInterval(t));
+  }
+}
+
+function viewResult() {
+  const r = S.result, st = ST(), kind = r.kind;
+  const title = kind === 'level' ? `第 ${lvIdx(r.levelId) + 1} 關測驗結果` : TP.KIND_LABEL[kind] + '結果';
+  const notionTxt = { ok: '成績已送到 Notion', pending: '成績已存檔，Notion 稍後自動補送', off: '成績已存檔（尚未設定 Notion）', demo: '示範模式：可在「管理者檢視」看送往 Notion 的內容' }[r.notion] || '';
+  let next = '';
+  if (kind === 'level' && r.passed) { const nl = st.levels[lvIdx(r.levelId) + 1]; next = nl ? `<button class="primary" id="goNext">前往第 ${lvIdx(r.levelId) + 2} 關</button>` : '<button class="primary" id="goMock">前往模擬考</button>'; }
+  else if (kind === 'level') next = `<button class="primary" id="retry">再考一次</button><button id="review">回去複習教材</button>`;
+  else if (kind === 'mock') next = st.finalUnlocked ? '<button class="primary" id="goFinal">前往期末考</button><button id="retryMock">再練一次</button>' : '<button class="primary" id="retryMock">再練一次</button>';
+  else if (r.passed) next = '<button class="primary" id="goCert">查看證書</button>';
+  const qs = r.questions;
+  const reviewHtml = (r.review || []).map((v, i) => {
+    const qq = qs.find(x => x.id === v.id);
+    const opts = kind === 'mock' ? qq.options.map((o, j) => `<div class="opt ${v.answer.includes(j) ? 'right' : v.chosen.includes(j) ? 'wrong' : ''}">${v.answer.includes(j) ? '✓' : v.chosen.includes(j) ? '✗' : '·'} ${esc(o)}</div>`).join('') : '';
+    return `<div class="card q"><div class="row" style="justify-content:space-between"><div class="qt" style="margin:0">${qs.indexOf(qq) + 1}. ${esc(qq.q)}</div><span class="tag ${v.correct ? 't-ok' : 't-no'}">${v.correct ? '答對' : '答錯'}</span></div>${opts}${v.explain ? `<p class="small muted" style="margin:.6em 0 0">解說：${esc(v.explain)}</p>` : ''}</div>`;
+  }).join('');
+  app.innerHTML = `<h1>${esc(title)}</h1>
+  <div class="card" style="display:flex;gap:28px;align-items:center;flex-wrap:wrap"><div class="score num ${r.passed ? 'ok' : 'no'}">${r.score}</div>
+  <div><div style="font-size:22px;font-weight:900" class="${r.passed ? 'ok' : 'no'}">${kind === 'mock' ? (r.passed ? '達到期末考門檻' : '尚未達到期末考門檻') : (r.passed ? '及格' : '未及格')}</div>
+  <div class="muted">答對 ${r.correctCount} / ${r.total} 題 · ${kind === 'mock' ? '門檻' : '及格'} ${r.passMark} 分${r.overtime ? ' · <span class="no">逾時交卷</span>' : ''}</div>
+  <div class="small muted" style="margin-top:6px">${esc(notionTxt)}</div>
+  <div class="row" style="margin-top:14px">${next}<button id="home">回關卡地圖</button></div></div></div>
+  ${kind === 'final' ? '<p class="muted" style="margin-top:16px">期末考不公布題目與答案。</p>' : `<h2 style="margin-top:28px">${kind === 'level' ? '對錯回顧' : '詳解'}</h2>${kind === 'level' ? '<p class="small muted">為了讓重考有意義，關卡測驗只顯示對錯與錯題解說，不公布正確選項。</p>' : ''}${reviewHtml}`}`;
+  const bind = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
+  bind('home', () => go('home')); bind('goNext', () => go('level', { levelId: st.levels[lvIdx(r.levelId) + 1].id }));
+  bind('goMock', () => startQuiz('mock')); bind('retry', () => startQuiz('level', r.levelId)); bind('review', () => go('level', { levelId: r.levelId }));
+  bind('goFinal', () => startQuiz('final')); bind('retryMock', () => startQuiz('mock')); bind('goCert', () => go('cert'));
+}
+
+function viewCert() {
+  const st = ST(), u = S.boot.user;
+  if (!st.finalPassed) { go('home'); return; }
+  const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  app.innerHTML = `<button class="link" id="back">← 回關卡地圖</button>
+  <div class="cert"><div class="muted">${esc(C().title)}</div><h1 style="margin-top:10px">業務認證合格證書</h1>
+  <p style="font-size:22px;margin:24px 0 6px"><b>${esc(u.name)}</b></p><p class="muted">已完成全部 ${st.totalLevels} 個關卡、模擬考與期末考</p>
+  <div class="num ok" style="margin:18px 0 4px">${st.finalScore} 分</div><div class="small muted">檢視日期 ${date}</div></div>
+  ${MODE === 'gas' ? '<div style="margin-top:14px"><button id="pr">列印 / 存成 PDF</button></div>' : ''}`;
+  $('#back').onclick = () => go('home');
+  const pr = $('#pr'); if (pr) pr.onclick = () => { try { window.print(); } catch (e) {} };
+}
+
+/* ---------- 示範模式：管理者檢視 ---------- */
+function viewAdmin() {
+  const d = LocalApi.api._data(), last = d.notionLog[0];
+  app.innerHTML = `<button class="link" id="back">← 回關卡地圖</button><h1>管理者檢視（示範）</h1>
+  <p class="muted">正式版的成績會寫進 Notion「業務訓練學院｜成績中心」。這裡顯示示範模式下每次交卷要送給 Notion 的內容，方便你確認欄位。</p>
+  <div class="card"><h3>交卷紀錄</h3>${d.attempts.length ? `<div class="scroll"><table><thead><tr><th>時間</th><th>考試</th><th>分數</th><th>及格</th><th>第幾次</th><th>秒數</th><th>離開頁面</th></tr></thead><tbody>
+  ${d.attempts.slice().reverse().map(a => `<tr><td>${esc(new Date(a.submittedAt).toLocaleString())}</td><td>${esc(TP.attemptLabel(window.__COURSE__, a))}</td><td class="n">${a.score}</td><td>${a.passed ? '✓' : '✗'}</td><td class="n">${a.attemptNo}</td><td class="n">${a.seconds}</td><td class="n">${a.tabSwitches}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">還沒有交卷紀錄。</p>'}</div>
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">最近一次送往 Notion 的內容</h3>${last ? '<button id="copy">複製</button>' : ''}</div>
+  ${last ? `<pre id="payload">${esc(JSON.stringify(last, null, 2))}</pre>` : '<p class="muted">交卷後會出現。</p>'}</div>
+  <div class="card" style="margin-top:16px"><h3>測試工具</h3><div class="row">
+  <button id="fast">${S.fast > 1 ? '教材快轉：開（10 倍）' : '教材快轉：關'}</button>
+  <button class="danger" id="reset">清除我的示範資料</button></div><p class="small muted">快轉只影響示範播放器與閱讀計時，方便你快速走完整個流程。</p></div>`;
+  $('#back').onclick = () => go('home');
+  $('#fast').onclick = () => { S.fast = S.fast > 1 ? 1 : 10; viewAdmin(); };
+  const cp = $('#copy'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText($('#payload').textContent); toast('已複製'); } catch (e) { toast('無法複製，請手動選取'); } };
+  $('#reset').onclick = async () => { if (await dialog('清除示範資料？', '<p>會刪除這台瀏覽器裡的示範進度與成績。</p>', '清除', '取消')) { LocalApi.api._reset(); S.boot = await Api.call('apiBoot'); topbar(); go('profile'); } };
+}
+
+function render() {
+  topbar();
+  if (!S.boot.user && S.view !== 'profile') S.view = 'profile';
+  ({ home: viewHome, profile: viewProfile, level: viewLevel, quiz: viewQuiz, result: viewResult, cert: viewCert, admin: viewAdmin }[S.view] || viewHome)();
+}
+
+(async function init() {
+  try { S.boot = await Api.call('apiBoot'); }
+  catch (e) { app.innerHTML = `<div class="card"><h2>無法開啟訓練平台</h2><p>${esc(e.message)}</p></div>`; return; }
+  S.view = S.boot.user ? 'home' : 'profile';
+  render();
+})();
+}
+</script>
+</body>
+</html>

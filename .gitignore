@@ -6,3 +6,4 @@ out/
 *.xlsx
 !samples/sample_ar_aging.xlsx
 .env
+training-platform/dist/shots/
