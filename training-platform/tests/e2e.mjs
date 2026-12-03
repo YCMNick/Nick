@@ -113,20 +113,31 @@ try {
   if (!/^1[45]:\d\d$/.test(t.trim())) throw new Error('期末考計時器異常：' + t);
   await shot('09-final');
   await answer('skipFirst'); await submitQuiz();
-  const fscore = await page.textContent('.score');
-  if (fscore.trim() !== '92') throw new Error('期末考應 92 分，實得 ' + fscore);
+  const f1 = await page.textContent('.score');
+  if (f1.trim() !== '92') throw new Error('期末考應 92 分，實得 ' + f1);
   if (await page.$('.q')) throw new Error('期末考不應顯示題目回顧');
-  await shot('10-final-result');
-  step('期末考 92 分合格，只顯示分數');
+  if (!(await page.textContent('.card')).includes('未及格')) throw new Error('92 分應未及格（標準 100）');
+  await shot('10-final-fail');
+  step('期末考 92 分 → 未達 100，只顯示分數，要求重練模擬考');
+  await page.click('#retryMock'); await page.waitForSelector('#qf');
+  await answer('all'); await submitQuiz();
+  await page.click('#goFinal'); await page.click('#dOk'); await page.waitForSelector('#timer');
+  await answer('all'); await submitQuiz();
+  const f2 = await page.textContent('.score');
+  if (f2.trim() !== '100') throw new Error('重考應 100 分，實得 ' + f2);
+  await shot('10b-final-pass');
+  step('重練模擬考 100 → 重考期末考 100 分合格');
   await page.click('#goCert'); await page.waitForSelector('.cert'); await shot('11-cert');
   step('合格證書');
 
   await page.click('#back'); await page.click('#toAdmin'); await page.waitForSelector('#payload');
   const payload = JSON.parse(await page.textContent('#payload'));
   if (payload.attempt.properties['考試類型'].select.name !== '期末考') throw new Error('Notion 內容錯誤');
+  if (payload.attempt.properties['第幾次'].number !== 2) throw new Error('期末考應為第 2 次');
+  if (payload.learner.properties['期末考次數'].number !== 2) throw new Error('Notion 期末考次數錯誤');
   if (payload.learner.properties['狀態'].select.name !== '合格') throw new Error('Notion 學員狀態錯誤');
   await shot('12-admin');
-  step('管理者檢視：最後一筆送往 Notion 的內容正確（期末考、合格）');
+  step('管理者檢視：送往 Notion 的內容正確（期末考第 2 次、合格、期末考次數 2）');
 
   // 重新整理後資料仍在
   await page.reload(); await page.waitForSelector('.track');

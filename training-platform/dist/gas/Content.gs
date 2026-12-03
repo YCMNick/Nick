@@ -3,19 +3,20 @@ var COURSE = {
   "title": "業務訓練學院",
   "subtitle": "業務新人認證（示範課程：請換成 YCM 官方教材）",
   "settings": {
-    "levelPass": 80,
+    "levelPass": 100,
     "levelQuizSize": 5,
     "videoWatchRequired": 0.9,
     "mock": {
       "size": 10,
-      "unlockFinalScore": 70
+      "unlockFinalScore": 100
     },
     "final": {
       "size": 12,
       "finalOnlyCount": 8,
-      "pass": 80,
+      "pass": 100,
       "timeLimitMin": 15,
-      "maxAttempts": 1
+      "maxAttempts": 0,
+      "retakeRequiresMock": true
     },
     "regions": [
       "台灣",

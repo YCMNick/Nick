@@ -7,7 +7,12 @@ const root = dirname(fileURLToPath(import.meta.url));
 const read = p => readFileSync(join(root, p), 'utf8');
 const course = JSON.parse(read('content/course.json'));
 const logic = read('src/logic.js');
-const tpl = read('src/app.html');
+const brand = JSON.parse(read('src/brand.json')); // YCM 官方商標（取自品牌指南素材，裁切後內嵌）
+const tpl = read('src/app.html')
+  .replaceAll('__YCM_LOGO_W__', String(Math.round(brand.logoW / 3)))
+  .replaceAll('__YCM_LOGO_H__', String(Math.round(brand.logoH / 3)))
+  .replaceAll('__YCM_LOGO__', brand.logo)
+  .replaceAll('__YCM_ICON__', brand.icon);
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
 function page(boot) {

@@ -113,21 +113,31 @@ test('完整流程：填資料 → 四關 → 模擬考 → 期末考 → 合格
   const f1again = api.apiStartQuiz(R({ kind: 'final' }));
   assert.equal(f1again.attemptId, f1.attemptId, '重新整理接續同一份期末考');
   assert.deepEqual(f1again.questions, f1.questions);
-  const rf = api.apiSubmitQuiz(R({ attemptId: f1.attemptId, answers: answersFor(env, f1.attemptId, 'skipFirst'), tabSwitches: 3 }));
-  assert.equal(rf.result.score, 92); assert.equal(rf.result.passed, true); assert.equal(rf.result.review.length, 0);
-  assert.equal(rf.status.overall, '合格'); assert.equal(rf.status.finalScore, 92);
+  const rf1 = api.apiSubmitQuiz(R({ attemptId: f1.attemptId, answers: answersFor(env, f1.attemptId, 'skipFirst'), tabSwitches: 1 }));
+  assert.equal(rf1.result.score, 92); assert.equal(rf1.result.passed, false, '92 分未達 100'); assert.equal(rf1.result.review.length, 0);
+  assert.equal(rf1.status.overall, '可考模擬考'); assert.equal(rf1.status.finalNeedsMock, true);
   assert.throws(() => api.apiSubmitQuiz(R({ attemptId: f1.attemptId, answers: {} })), /已經交過/);
+  assert.throws(() => api.apiStartQuiz(R({ kind: 'final' })), /再考一次模擬考/);
+  const m3 = api.apiStartQuiz(R({ kind: 'mock' }));
+  api.apiSubmitQuiz(R({ attemptId: m3.attemptId, answers: answersFor(env, m3.attemptId) }));
+  const f2 = api.apiStartQuiz(R({ kind: 'final' }));
+  assert.notEqual(f2.attemptId, f1.attemptId);
+  const rf = api.apiSubmitQuiz(R({ attemptId: f2.attemptId, answers: answersFor(env, f2.attemptId), tabSwitches: 3 }));
+  assert.equal(rf.result.score, 100); assert.equal(rf.result.passed, true);
+  assert.equal(rf.status.overall, '合格'); assert.equal(rf.status.finalScore, 100); assert.equal(rf.status.finalAttempts, 2);
   assert.throws(() => api.apiStartQuiz(R({ kind: 'final' })), /已通過/);
 
   const lastAttempt = env.calls.filter(c => c.body && c.body.parent && c.body.parent.database_id === 'ATT').pop().body.properties;
   assert.equal(lastAttempt['考試類型'].select.name, '期末考');
-  assert.equal(lastAttempt['分數'].number, 92);
+  assert.equal(lastAttempt['分數'].number, 100);
+  assert.equal(lastAttempt['第幾次'].number, 2);
   assert.equal(lastAttempt['切換分頁次數'].number, 3);
   assert.equal(lastAttempt['Email'].email, 'ming@asiaycm.com');
   assert.equal(lastAttempt['身分已驗證'].checkbox, true);
   const lastLearner = patches.length ? env.calls.filter(c => c.method === 'patch').pop().body.properties : null;
   assert.equal(lastLearner['狀態'].select.name, '合格');
   assert.equal(lastLearner['完成率'].number, 1);
+  assert.equal(lastLearner['期末考次數'].number, 2); assert.equal(lastLearner['模擬考次數'].number, 3);
   assert.ok(env.rows('Attempts').every(r => r['Notion同步'] === 'OK'));
 });
 
@@ -176,11 +186,7 @@ test('名單空白且拿不到帳號時，用瀏覽器識別碼並標記未驗�
   assert.equal(env.rows('Learners')[0].Key, 'anon:test-client-0001');
 });
 
-test('期末考逾時交卷會被標記；主管可用「期末加考次數」再開一次', () => {
-  const env = makeEnv(), api = env.ctx;
-  api.setupSheets();
-  env.sheets.Roster.appendRow(['ming@asiaycm.com', '王小明', '台灣', 0]);
-  api.apiBoot(R());
+function passAllLevelsAndMock(env, api) {
   for (const lv of api.COURSE.levels) {
     api.apiMediaDone(R({ levelId: lv.id }));
     const s = api.apiStartQuiz(R({ kind: 'level', levelId: lv.id }));
@@ -188,13 +194,41 @@ test('期末考逾時交卷會被標記；主管可用「期末加考次數」�
   }
   const m = api.apiStartQuiz(R({ kind: 'mock' }));
   api.apiSubmitQuiz(R({ attemptId: m.attemptId, answers: answersFor(env, m.attemptId) }));
+}
+
+test('期末考逾時交卷：即使全對也不算通過，並標記逾時', () => {
+  const env = makeEnv(), api = env.ctx;
+  api.apiSaveProfile(R({ name: '王小明', region: '台灣' }));
+  passAllLevelsAndMock(env, api);
   const f = api.apiStartQuiz(R({ kind: 'final' }));
-  const sessRow = env.sheets.Sessions.data.find(r => r[0] === f.attemptId);
-  sessRow[5] = new Date(Date.now() - 20 * 60 * 1000);
-  const r = api.apiSubmitQuiz(R({ attemptId: f.attemptId, answers: {} }));
-  assert.equal(r.result.overtime, true); assert.equal(r.status.overall, '不合格');
-  assert.throws(() => api.apiStartQuiz(R({ kind: 'final' })), /次數已用完/);
-  env.sheets.Roster.data[1][3] = 1;
-  const f2 = api.apiStartQuiz(R({ kind: 'final' }));
-  assert.notEqual(f2.attemptId, f.attemptId);
+  env.sheets.Sessions.data.find(r => r[0] === f.attemptId)[5] = new Date(Date.now() - 20 * 60 * 1000);
+  const r = api.apiSubmitQuiz(R({ attemptId: f.attemptId, answers: answersFor(env, f.attemptId) }));
+  assert.equal(r.result.score, 100); assert.equal(r.result.overtime, true); assert.equal(r.result.passed, false);
+  assert.equal(r.status.overall, '可考模擬考');
+  const att = env.calls.filter(c => c.body && c.body.parent && c.body.parent.database_id === 'ATT').pop().body.properties;
+  assert.equal(att['逾時'].checkbox, true); assert.equal(att['及格'].checkbox, false);
+});
+
+test('美國部署：只允許 n-vyron.com，區域固定為美國', () => {
+  const env = makeEnv({ email: 'amy@n-vyron.com', props: { NOTION_TOKEN: 'secret_us', NOTION_ATTEMPTS_DB: 'ATT', NOTION_LEARNERS_DB: 'LRN', REGION: '美國', ALLOWED_DOMAINS: 'n-vyron.com' } }), api = env.ctx;
+  let b = api.apiBoot(R());
+  assert.equal(b.lockedRegion, '美國');
+  b = api.apiSaveProfile(R({ name: 'Amy Chen', region: '台灣' }));
+  assert.equal(b.user.region, '美國', '區域由部署決定，不能自己改');
+  api.apiMediaDone(R({ levelId: 'L1' }));
+  const s = api.apiStartQuiz(R({ kind: 'level', levelId: 'L1' }));
+  api.apiSubmitQuiz(R({ attemptId: s.attemptId, answers: {} }));
+  const att = env.calls.find(c => c.body && c.body.parent && c.body.parent.database_id === 'ATT').body.properties;
+  assert.equal(att['區域'].select.name, '美國'); assert.equal(att['Email'].email, 'amy@n-vyron.com');
+  env.email = 'ming@asiaycm.com';
+  assert.throws(() => api.apiBoot(R()), /僅限 n-vyron\.com/);
+  env.email = '';
+  assert.throws(() => api.apiBoot(R()), /公司 Google 帳號/);
+});
+
+test('台灣部署：只允許 asiaycm.com', () => {
+  const env = makeEnv({ email: 'amy@n-vyron.com', props: { REGION: '台灣', ALLOWED_DOMAINS: '@asiaycm.com' } }), api = env.ctx;
+  assert.throws(() => api.apiBoot(R()), /僅限 asiaycm\.com/);
+  env.email = 'ming@asiaycm.com';
+  assert.equal(api.apiBoot(R()).lockedRegion, '台灣');
 });

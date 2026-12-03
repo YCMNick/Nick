@@ -10,7 +10,7 @@ const S = C.settings;
 
 // Notion 資料庫實際欄位（與 Notion 上建立的 schema 一致）
 const ATTEMPT_SCHEMA = { '紀錄': 'title', '姓名': 'rich_text', 'Email': 'email', '區域': 'select', '考試類型': 'select', '關卡': 'rich_text', '分數': 'number', '及格': 'checkbox', '第幾次': 'number', '作答秒數': 'number', '切換分頁次數': 'number', '逾時': 'checkbox', '錯題': 'rich_text', '身分已驗證': 'checkbox', '提交時間': 'date' };
-const LEARNER_SCHEMA = { '姓名': 'title', 'Email': 'email', '區域': 'select', '狀態': 'select', '已過關卡': 'number', '總關卡': 'number', '完成率': 'number', '關卡測驗總次數': 'number', '模擬考最高分': 'number', '期末考分數': 'number', '身分已驗證': 'checkbox', '最後活動': 'date' };
+const LEARNER_SCHEMA = { '姓名': 'title', 'Email': 'email', '區域': 'select', '狀態': 'select', '已過關卡': 'number', '總關卡': 'number', '完成率': 'number', '關卡測驗總次數': 'number', '模擬考最高分': 'number', '期末考分數': 'number', '身分已驗證': 'checkbox', '最後活動': 'date', '模擬考次數': 'number', '期末考次數': 'number' };
 const SELECT_OPTIONS = { '區域': ['台灣', '美國', '其他'], '考試類型': ['關卡測驗', '模擬考', '期末考'], '狀態': ['學習中', '可考模擬考', '可考期末考', '合格', '不合格'] };
 
 const correctAnswers = items => {
@@ -95,7 +95,10 @@ test('分數四捨五入與及格線', () => {
   const ans = correctAnswers(items); delete ans[items[0].id];
   const g = TP.grade(C, items, ans);
   assert.equal(g.score, 80); // 4/5
-  assert.ok(g.score >= TP.passMark(C, 'level'));
+  assert.equal(TP.passMark(C, 'level'), 100);
+  assert.ok(g.score < TP.passMark(C, 'level'), '80 分不及格（標準 100 分）');
+  assert.equal(TP.grade(C, items, correctAnswers(items)).score, 100);
+  assert.equal(TP.passMark(C, 'mock'), 100); assert.equal(TP.passMark(C, 'final'), 100);
 });
 
 test('解鎖流程：教材 → 關卡 → 模擬考 → 期末考 → 合格', () => {
@@ -112,28 +115,51 @@ test('解鎖流程：教材 → 關卡 → 模擬考 → 期末考 → 合格', 
   st.attempts.push({ kind: 'level', levelId: 'L1', score: 100, passed: true });
   s = TP.computeStatus(C, st);
   assert.ok(s.levels[1].unlocked); assert.equal(s.levels[0].best, 100); assert.equal(s.levels[0].attempts, 2);
-  for (const id of ['L2', 'L3', 'L4']) { st.media[id] = true; st.attempts.push({ kind: 'level', levelId: id, score: 80, passed: true }); }
+  for (const id of ['L2', 'L3', 'L4']) { st.media[id] = true; st.attempts.push({ kind: 'level', levelId: id, score: 100, passed: true }); }
   s = TP.computeStatus(C, st);
   assert.equal(s.overall, '可考模擬考'); assert.equal(s.completion, 1); assert.equal(s.levelAttempts, 5);
   assert.equal(TP.canStart(C, s, 'final').ok, false);
-  st.attempts.push({ kind: 'mock', levelId: '', score: 60, passed: false });
-  s = TP.computeStatus(C, st); assert.equal(s.finalUnlocked, false);
-  st.attempts.push({ kind: 'mock', levelId: '', score: 70, passed: true });
+  st.attempts.push({ kind: 'mock', levelId: '', score: 90, passed: false });
+  s = TP.computeStatus(C, st); assert.equal(s.finalUnlocked, false, '模擬考 90 分不能考期末');
+  st.attempts.push({ kind: 'mock', levelId: '', score: 100, passed: true });
   s = TP.computeStatus(C, st); assert.equal(s.overall, '可考期末考'); assert.ok(TP.canStart(C, s, 'final').ok);
-  st.attempts.push({ kind: 'final', levelId: '', score: 85, passed: true });
-  s = TP.computeStatus(C, st); assert.equal(s.overall, '合格'); assert.equal(s.finalScore, 85);
+  st.attempts.push({ kind: 'final', levelId: '', score: 100, passed: true });
+  s = TP.computeStatus(C, st); assert.equal(s.overall, '合格'); assert.equal(s.finalScore, 100);
   assert.equal(TP.canStart(C, s, 'final').ok, false, '合格後不能再考');
 });
 
-test('期末考次數用完 → 不合格；主管加考後可再考', () => {
+function readyForFinal() {
   const st = { media: {}, attempts: [] };
   C.levels.forEach(l => { st.media[l.id] = true; st.attempts.push({ kind: 'level', levelId: l.id, score: 100, passed: true }); });
-  st.attempts.push({ kind: 'mock', levelId: '', score: 90, passed: true });
-  st.attempts.push({ kind: 'final', levelId: '', score: 50, passed: false });
+  st.attempts.push({ kind: 'mock', levelId: '', score: 100, passed: true });
+  return st;
+}
+
+test('期末考考到 100 分為止：沒過要先重練模擬考達 100 分才能重考', () => {
+  const st = readyForFinal();
+  st.attempts.push({ kind: 'final', levelId: '', score: 92, passed: false });
   let s = TP.computeStatus(C, st);
-  assert.equal(s.overall, '不合格'); assert.equal(TP.canStart(C, s, 'final').ok, false);
-  st.extraFinal = 1; s = TP.computeStatus(C, st);
-  assert.equal(s.overall, '可考期末考'); assert.ok(TP.canStart(C, s, 'final').ok);
+  assert.equal(s.finalUnlimited, true); assert.equal(s.finalRemaining, null);
+  assert.equal(s.overall, '可考模擬考'); assert.equal(s.finalNeedsMock, true);
+  assert.match(TP.canStart(C, s, 'final').reason, /再考一次模擬考/);
+  st.attempts.push({ kind: 'mock', levelId: '', score: 90, passed: false });
+  s = TP.computeStatus(C, st); assert.equal(s.finalNeedsMock, true, '重練模擬考沒到 100 仍不能重考');
+  st.attempts.push({ kind: 'mock', levelId: '', score: 100, passed: true });
+  s = TP.computeStatus(C, st); assert.equal(s.overall, '可考期末考'); assert.ok(TP.canStart(C, s, 'final').ok);
+  for (let i = 0; i < 5; i++) { st.attempts.push({ kind: 'final', levelId: '', score: 50, passed: false }, { kind: 'mock', levelId: '', score: 100, passed: true }); }
+  s = TP.computeStatus(C, st); assert.ok(TP.canStart(C, s, 'final').ok, '不限次數'); assert.notEqual(s.overall, '不合格');
+  st.attempts.push({ kind: 'final', levelId: '', score: 100, passed: true });
+  s = TP.computeStatus(C, st); assert.equal(s.overall, '合格'); assert.equal(s.finalAttempts, 7);
+});
+
+test('設定限考次數時：用完 → 不合格；主管加考後可再考', () => {
+  const C2 = JSON.parse(JSON.stringify(C)); C2.settings.final.maxAttempts = 1; C2.settings.final.retakeRequiresMock = false;
+  const st = readyForFinal();
+  st.attempts.push({ kind: 'final', levelId: '', score: 50, passed: false });
+  let s = TP.computeStatus(C2, st);
+  assert.equal(s.overall, '不合格'); assert.equal(TP.canStart(C2, s, 'final').ok, false);
+  st.extraFinal = 1; s = TP.computeStatus(C2, st);
+  assert.equal(s.overall, '可考期末考'); assert.ok(TP.canStart(C2, s, 'final').ok);
 });
 
 test('交卷回顧：期末考不給內容、關卡測驗不給正解', () => {

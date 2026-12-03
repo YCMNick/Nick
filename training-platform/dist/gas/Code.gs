@@ -4,6 +4,9 @@
  * - 在伺服器端抽題、批改（答案不會送到瀏覽器）
  * - Google 試算表 = 完整紀錄（備份）；Notion = 主管看的成績中心
  * 需要的「指令碼屬性」：NOTION_TOKEN、NOTION_ATTEMPTS_DB、NOTION_LEARNERS_DB
+ * 選填：REGION（這份部署的區域，例如 台灣 / 美國；設定後學員不用自己選）
+ *       ALLOWED_DOMAINS（允許的 Email 網域，逗號分隔，例如 asiaycm.com 或 n-vyron.com）
+ * 台灣（asiaycm.com）與美國（n-vyron.com）各部署一份，寫進同一組 Notion 資料庫。
  */
 
 var SHEETS = {
@@ -74,10 +77,25 @@ function setCell_(name, row, col, value) {
 function iso_(v) { return v instanceof Date ? v.toISOString() : String(v || ''); }
 function truthy_(v) { return v === true || v === 'TRUE' || v === 'true'; }
 
+/* ---------------- 部署設定 ---------------- */
+function lockedRegion_() {
+  var r = PropertiesService.getScriptProperties().getProperty('REGION');
+  return r && COURSE.settings.regions.indexOf(r) >= 0 ? r : '';
+}
+function allowedDomains_() {
+  var d = PropertiesService.getScriptProperties().getProperty('ALLOWED_DOMAINS') || '';
+  return d.split(',').map(function (x) { return x.trim().toLowerCase().replace(/^@/, ''); }).filter(String);
+}
+
 /* ---------------- 身分 ---------------- */
 function identity_(req) {
   var email = '';
   try { email = String(Session.getActiveUser().getEmail() || '').toLowerCase(); } catch (e) {}
+  var domains = allowedDomains_();
+  if (domains.length) {
+    if (!email) throw new Error('請用公司 Google 帳號（' + domains.join(' / ') + '）登入後再開啟。');
+    if (domains.indexOf(email.split('@')[1]) < 0) throw new Error('此訓練平台僅限 ' + domains.join(' / ') + ' 帳號使用。（' + email + '）');
+  }
   var roster = rows_('Roster').filter(function (r) { return r['Email']; });
   if (email) {
     if (roster.length && !roster.some(function (r) { return String(r['Email']).toLowerCase() === email; })) {
@@ -97,7 +115,7 @@ function learner_(id) {
   if (id.verified) {
     var ro = rows_('Roster').filter(function (r) { return String(r['Email']).toLowerCase() === id.email; })[0];
     if (ro && ro['姓名']) {
-      append_('Learners', { 'Key': id.key, 'Email': id.email, '姓名': ro['姓名'], '區域': ro['區域'] || '其他', '已驗證': true, '建立時間': new Date() });
+      append_('Learners', { 'Key': id.key, 'Email': id.email, '姓名': ro['姓名'], '區域': lockedRegion_() || ro['區域'] || '其他', '已驗證': true, '建立時間': new Date() });
       return learner_(id);
     }
   }
@@ -125,7 +143,7 @@ function apiBoot(req) {
   var id = identity_(req), l = learner_(id), st = state_(id);
   return {
     user: publicUser_(l), identity: { email: id.email, verified: id.verified },
-    course: TP.stripCourse(COURSE), media: st.media, status: TP.computeStatus(COURSE, st),
+    course: TP.stripCourse(COURSE), media: st.media, status: TP.computeStatus(COURSE, st), lockedRegion: lockedRegion_(),
     notion: notionConfigured_() ? 'on' : 'off'
   };
 }
@@ -133,7 +151,7 @@ function apiBoot(req) {
 function apiSaveProfile(req) {
   var id = identity_(req);
   var name = String(req.name || '').trim().slice(0, 40);
-  var region = COURSE.settings.regions.indexOf(req.region) >= 0 ? req.region : '其他';
+  var region = lockedRegion_() || (COURSE.settings.regions.indexOf(req.region) >= 0 ? req.region : '其他');
   if (!name) throw new Error('請填寫姓名');
   var email = id.verified ? id.email : String(req.email || '').trim().toLowerCase().slice(0, 120);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -204,12 +222,13 @@ function apiSubmitQuiz(req) {
     var g = TP.grade(COURSE, items, req.answers || {});
     var now = new Date(), seconds = Math.round((now - new Date(sess['開始時間'])) / 1000);
     var limit = kind === 'final' ? COURSE.settings.final.timeLimitMin * 60 : 0;
+    var overtime = limit > 0 && seconds > limit + FINAL_GRACE_SEC;
     var prev = state_(id).attempts.filter(function (a) { return a.kind === kind && (kind !== 'level' || a.levelId === sess['關卡']); }).length;
     rec = {
       name: l.name, email: l.email, region: l.region, verified: id.verified,
-      kind: kind, levelId: sess['關卡'], score: g.score, passed: g.score >= TP.passMark(COURSE, kind),
+      kind: kind, levelId: sess['關卡'], score: g.score, passed: g.score >= TP.passMark(COURSE, kind) && !overtime,
       attemptNo: prev + 1, seconds: seconds, tabSwitches: Math.max(0, Number(req.tabSwitches) || 0),
-      overtime: limit > 0 && seconds > limit + FINAL_GRACE_SEC, wrongIds: g.wrongIds, submittedAt: now.toISOString(), attemptId: req.attemptId
+      overtime: overtime, wrongIds: g.wrongIds, submittedAt: now.toISOString(), attemptId: req.attemptId
     };
     append_('Attempts', {
       '提交時間': now, 'Key': id.key, 'Email': rec.email, '姓名': rec.name, '區域': rec.region, '類型': kind,

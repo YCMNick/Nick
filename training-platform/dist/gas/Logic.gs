@@ -144,13 +144,24 @@ var TP = (function () {
     var finalPassed = finals.some(function (a) { return a.passed; });
     var finalScore = finals.length ? finals.reduce(function (m, a) { return Math.max(m, a.score); }, 0) : null;
     var mockUnlocked = allPassed;
-    var finalUnlocked = mockUnlocked && mockBest >= s.mock.unlockFinalScore;
-    var maxFinal = s.final.maxAttempts + ((state && state.extraFinal) || 0);
-    var finalRemaining = Math.max(0, maxFinal - finals.length);
+    var mockGate = s.mock.unlockFinalScore;
+    var finalUnlocked = mockUnlocked && mockBest >= mockGate;
+    // maxAttempts <= 0：不限次數（考到及格為止）
+    var unlimited = !(s.final.maxAttempts > 0);
+    var finalRemaining = unlimited ? null : Math.max(0, s.final.maxAttempts + ((state && state.extraFinal) || 0) - finals.length);
+    // 期末考沒過：要先再考一次模擬考並達標，才能重考期末考（避免反覆猜答案）
+    var finalNeedsMock = false;
+    if (s.final.retakeRequiresMock && !finalPassed) {
+      var lastFail = -1;
+      atts.forEach(function (a, i) { if (a.kind === 'final' && !a.passed) lastFail = i; });
+      if (lastFail >= 0) finalNeedsMock = !atts.slice(lastFail + 1).some(function (a) { return a.kind === 'mock' && a.score >= mockGate; });
+    }
+    var exhausted = !unlimited && finalRemaining === 0;
+    var canFinal = finalUnlocked && !finalNeedsMock && !exhausted && !finalPassed;
     var overall;
     if (finalPassed) overall = '合格';
-    else if (finals.length && finalRemaining === 0) overall = '不合格';
-    else if (finalUnlocked) overall = '可考期末考';
+    else if (finals.length && exhausted) overall = '不合格';
+    else if (canFinal) overall = '可考期末考';
     else if (mockUnlocked) overall = '可考模擬考';
     else overall = '學習中';
     return {
@@ -158,7 +169,7 @@ var TP = (function () {
       completion: course.levels.length ? passedLevels / course.levels.length : 0,
       levelAttempts: levelAttempts,
       mockUnlocked: mockUnlocked, mockAttempts: mocks.length, mockBest: mockBest < 0 ? null : mockBest,
-      finalUnlocked: finalUnlocked && finalRemaining > 0 && !finalPassed,
+      finalUnlocked: canFinal, finalNeedsMock: finalNeedsMock, finalUnlimited: unlimited,
       finalAttempts: finals.length, finalRemaining: finalRemaining, finalScore: finalScore, finalPassed: finalPassed,
       overall: overall
     };
@@ -175,8 +186,9 @@ var TP = (function () {
     if (kind === 'mock') return status.mockUnlocked ? { ok: true } : { ok: false, reason: '所有關卡及格後才能考模擬考' };
     if (kind === 'final') {
       if (status.finalPassed) return { ok: false, reason: '你已通過期末考' };
-      if (status.finalRemaining <= 0) return { ok: false, reason: '期末考次數已用完，請聯絡主管' };
+      if (!status.finalUnlimited && status.finalRemaining <= 0) return { ok: false, reason: '期末考次數已用完，請聯絡主管' };
       if (!status.mockUnlocked) return { ok: false, reason: '所有關卡及格後才能考試' };
+      if (status.finalNeedsMock) return { ok: false, reason: '期末考未達 ' + course.settings.final.pass + ' 分：請再考一次模擬考並達 ' + course.settings.mock.unlockFinalScore + ' 分，即可重考' };
       if (!status.finalUnlocked) return { ok: false, reason: '模擬考達 ' + course.settings.mock.unlockFinalScore + ' 分才能考期末考' };
       return { ok: true };
     }
@@ -237,6 +249,8 @@ var TP = (function () {
       '總關卡': num(status.totalLevels),
       '完成率': num(Math.round(status.completion * 1000) / 1000),
       '關卡測驗總次數': num(status.levelAttempts),
+      '模擬考次數': num(status.mockAttempts),
+      '期末考次數': num(status.finalAttempts),
       '模擬考最高分': num(status.mockBest),
       '期末考分數': num(status.finalScore),
       '身分已驗證': { checkbox: !!learner.verified },
